@@ -9,3 +9,5 @@ __pycache__/
 artifacts/
 .vscode/
 .idea/
+reports_output/
+*.pdf
