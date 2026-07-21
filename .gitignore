@@ -1,0 +1,11 @@
+# NetGuardian AI - Git Ignore
+.env
+instance/
+*.db
+*.sqlite3
+__pycache__/
+*.pyc
+.pytest_cache/
+artifacts/
+.vscode/
+.idea/

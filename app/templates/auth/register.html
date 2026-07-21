@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Register - NetGuardian AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card card-enterprise p-4">
+            <div class="text-center mb-4">
+                <i class="bi bi-person-plus-fill text-info display-4"></i>
+                <h3 class="mt-2 fw-bold">Register Auditor Account</h3>
+                <p class="text-muted small">Create credentials for NetGuardian AI platform</p>
+            </div>
+            <form method="POST" action="{{ url_for('auth.register') }}">
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">USERNAME</label>
+                    <input type="text" name="username" class="form-control form-control-dark" placeholder="Choose a username" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">EMAIL ADDRESS</label>
+                    <input type="email" name="email" class="form-control form-control-dark" placeholder="security.auditor@company.com" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">PASSWORD</label>
+                    <input type="password" name="password" class="form-control form-control-dark" placeholder="Minimum 6 characters" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">CONFIRM PASSWORD</label>
+                    <input type="password" name="confirm_password" class="form-control form-control-dark" placeholder="Re-enter password" required>
+                </div>
+                <button type="submit" class="btn btn-primary-custom w-100 py-2 mt-2">
+                    <i class="bi bi-check-circle me-1"></i> Register Auditor Profile
+                </button>
+            </form>
+            <div class="text-center mt-4 border-top border-secondary pt-3">
+                <p class="text-muted small mb-0">Already registered? <a href="{{ url_for('auth.login') }}" class="text-info text-decoration-none fw-bold">Sign In</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

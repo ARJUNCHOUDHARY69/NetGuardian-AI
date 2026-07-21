@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - NetGuardian AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-speedometer2 text-info me-2"></i> Executive Security Dashboard</h2>
+        <p class="text-muted mb-0">Defensive Network Security Posture & Vulnerability Telemetry</p>
+    </div>
+    <div>
+        <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary-custom">
+            <i class="bi bi-radar me-1"></i> Launch Network Audit
+        </a>
+    </div>
+</div>
+
+{% if not has_scans %}
+<!-- Zero-State Container when no scan has been executed -->
+<div class="row justify-content-center py-5">
+    <div class="col-md-8 text-center">
+        <div class="zero-state-container card-enterprise p-5">
+            <i class="bi bi-shield-x zero-state-icon"></i>
+            <h4 class="fw-bold text-light mb-2">No scan data available.</h4>
+            <p class="text-muted mb-4">You have not executed any network security audits yet. Start an authorized subnet scan to populate device telemetry, open ports, and risk metrics.</p>
+            <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary-custom px-4 py-2">
+                <i class="bi bi-plus-circle me-1"></i> Start First Audit Now
+            </a>
+        </div>
+    </div>
+</div>
+{% else %}
+<!-- Real Telemetry Statistics Widgets -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+        <div class="metric-box">
+            <div class="metric-title">Discovered Hosts</div>
+            <div class="metric-value text-info">{{ stats.total_devices }}</div>
+            <div class="small text-muted mt-1"><i class="bi bi-pc-display me-1"></i> {{ stats.online_devices }} active online</div>
+            <i class="bi bi-laptop metric-icon text-info"></i>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="metric-box">
+            <div class="metric-title">Total Open Ports</div>
+            <div class="metric-value text-warning">{{ stats.total_open_ports }}</div>
+            <div class="small text-muted mt-1"><i class="bi bi-ethernet me-1"></i> Active service sockets</div>
+            <i class="bi bi-usb-plug metric-icon text-warning"></i>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="metric-box">
+            <div class="metric-title">Critical Findings</div>
+            <div class="metric-value text-danger">{{ stats.critical_findings }}</div>
+            <div class="small text-muted mt-1"><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> High priority action required</div>
+            <i class="bi bi-shield-slash metric-icon text-danger"></i>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="metric-box">
+            <div class="metric-title">Latest Risk Score</div>
+            <div class="metric-value {% if stats.latest_risk_score > 60 %}text-danger{% elif stats.latest_risk_score > 30 %}text-warning{% else %}text-success{% endif %}">
+                {{ stats.latest_risk_score }}/100
+            </div>
+            <div class="small text-muted mt-1"><i class="bi bi-activity me-1"></i> Subnet exposure index</div>
+            <i class="bi bi-speedometer metric-icon text-primary"></i>
+        </div>
+    </div>
+</div>
+
+<!-- Dynamic Charts & Breakdown -->
+<div class="row g-4 mb-4">
+    <!-- Risk Severity Breakdown Chart -->
+    <div class="col-lg-5">
+        <div class="card card-enterprise h-100">
+            <div class="card-header-custom d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-pie-chart-fill text-info me-2"></i> Finding Severity Breakdown</span>
+            </div>
+            <div class="card-body d-flex justify-content-center align-items-center" style="min-height: 250px;">
+                <canvas id="riskDonutChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Audits Table -->
+    <div class="col-lg-7">
+        <div class="card card-enterprise h-100">
+            <div class="card-header-custom d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history text-info me-2"></i> Recent Network Scans</span>
+                <a href="{{ url_for('scanner.list_scans') }}" class="btn btn-outline-secondary btn-sm">View All</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark-custom align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Scan ID</th>
+                                <th>Target Subnet</th>
+                                <th>Status</th>
+                                <th>Hosts</th>
+                                <th>Risk Score</th>
+                                <th class="text-end pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for scan in recent_scans %}
+                            <tr>
+                                <td class="ps-3 fw-bold">#{{ scan.id }}</td>
+                                <td><code>{{ scan.target_subnet }}</code></td>
+                                <td>
+                                    {% if scan.status == 'Completed' %}
+                                        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i> Completed</span>
+                                    {% elif scan.status == 'Running' %}
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i> Running</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ scan.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><i class="bi bi-hdd-stack text-muted me-1"></i> {{ scan.total_hosts }}</td>
+                                <td>
+                                    <span class="badge {% if scan.overall_risk_score > 60 %}badge-critical{% elif scan.overall_risk_score > 30 %}badge-high{% else %}badge-low{% endif %}">
+                                        Score: {{ scan.overall_risk_score }}
+                                    </span>
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a href="{{ url_for('scanner.scan_detail', scan_id=scan.id) }}" class="btn btn-sm btn-outline-info">
+                                        <i class="bi bi-eye"></i> Details
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_scans %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('riskDonutChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'High', 'Medium', 'Low'],
+                datasets: [{
+                    data: [
+                        {{ stats.critical_findings }},
+                        {{ stats.high_findings }},
+                        {{ stats.medium_findings }},
+                        {{ stats.low_findings }}
+                    ],
+                    backgroundColor: ['#ef4444', '#f97316', '#eab308', '#10b981'],
+                    borderWidth: 2,
+                    borderColor: '#111827'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { color: '#cbd5e1', font: { family: 'Inter', size: 12, weight: 'bold' } }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endif %}
+{% endblock %}

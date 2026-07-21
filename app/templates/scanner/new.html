@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}New Network Audit - NetGuardian AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-7">
+        <div class="card card-enterprise p-4">
+            <div class="d-flex align-items-center mb-3">
+                <i class="bi bi-radar text-info display-5 me-3"></i>
+                <div>
+                    <h3 class="fw-bold mb-1">Initiate Defensive Subnet Audit</h3>
+                    <p class="text-muted mb-0">Discover live hosts, identify open service ports, and evaluate posture risks.</p>
+                </div>
+            </div>
+
+            <hr class="border-secondary mb-4">
+
+            <form method="POST" action="{{ url_for('scanner.new_scan') }}" id="scanForm">
+                <div class="mb-4">
+                    <label class="form-label text-light fw-bold">TARGET SUBNET OR IP ADDRESS</label>
+                    <input type="text" name="target_subnet" class="form-control form-control-dark font-monospace fs-5"
+                           placeholder="e.g. 192.168.1.0/24 or 10.0.0.0/24 or 127.0.0.1" value="{{ target_subnet or '' }}" required autofocus>
+                    <div class="form-text text-muted">
+                        Supported formats: CIDR block (<code>192.168.1.0/24</code>) or single host IP (<code>192.168.1.100</code>).
+                    </div>
+                </div>
+
+                <!-- Scan Depth Selector -->
+                <div class="mb-4">
+                    <label class="form-label text-light fw-bold">SELECT SCAN AUDIT DEPTH</label>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <div class="card bg-dark border-secondary p-3 h-100 scan-depth-card" style="cursor: pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="scan_depth" id="depthFast" value="fast">
+                                    <label class="form-check-label text-light fw-bold ms-1" for="depthFast">
+                                        ⚡ Fast Audit
+                                    </label>
+                                </div>
+                                <p class="text-muted small mt-2 mb-0">Top 100 fast ports scan (`-F -sV`). Ideal for quick subnet host discovery.</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-dark border-info p-3 h-100 scan-depth-card" style="cursor: pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="scan_depth" id="depthComp" value="comprehensive" checked>
+                                    <label class="form-check-label text-info fw-bold ms-1" for="depthComp">
+                                        🔍 Comprehensive OS Audit
+                                    </label>
+                                </div>
+                                <p class="text-muted small mt-2 mb-0">Top 1000 ports + OS Fingerprinting (`-sV -O --top-ports 1000`). Deep service analysis.</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-dark border-warning p-3 h-100 scan-depth-card" style="cursor: pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="scan_depth" id="depthVuln" value="vulnerability">
+                                    <label class="form-check-label text-warning fw-bold ms-1" for="depthVuln">
+                                        🛡️ NSE Vulnerability Scan
+                                    </label>
+                                </div>
+                                <p class="text-muted small mt-2 mb-0">Runs Nmap NSE Vuln scripts (`-sV --script=vuln`). Detects CVE exploits.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-dark border-warning p-3 mb-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="authorized_check" id="authCheck" required>
+                        <label class="form-check-label text-light small" for="authCheck">
+                            <strong>LEGAL & ETHICAL COMPLIANCE:</strong> I confirm that I own this network or possess explicit, written authorization from the system owner to conduct defensive security auditing.
+                        </label>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary-custom py-3 text-uppercase fw-bold" id="submitBtn">
+                        <i class="bi bi-play-circle-fill me-2"></i> Start Network Security Audit
+                    </button>
+                    <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+
+            <div class="mt-4 text-center d-none" id="scanningSpinner">
+                <div class="spinner-border text-info mb-2" role="status" style="width: 3rem; height: 3rem;"></div>
+                <h5 class="fw-bold text-info">Auditing Target Network...</h5>
+                <p class="text-muted small">Performing host discovery, port probing, service fingerprinting, and risk evaluation. Please wait...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('scanForm').addEventListener('submit', function() {
+        if(document.getElementById('authCheck').checked) {
+            document.getElementById('scanForm').classList.add('d-none');
+            document.getElementById('scanningSpinner').classList.remove('d-none');
+        }
+    });
+</script>
+{% endblock %}

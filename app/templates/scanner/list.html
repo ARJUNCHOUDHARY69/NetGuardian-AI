@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Network Scans History - NetGuardian AI{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-hdd-network text-info me-2"></i> Audit Sessions History</h2>
+        <p class="text-muted mb-0">Historical network audits and security posture records</p>
+    </div>
+    <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary-custom">
+        <i class="bi bi-plus-lg me-1"></i> New Audit
+    </a>
+</div>
+
+{% if not scans %}
+<div class="zero-state-container card-enterprise p-5 text-center">
+    <i class="bi bi-hdd-stack zero-state-icon"></i>
+    <h4 class="fw-bold text-light mb-2">No scan data available.</h4>
+    <p class="text-muted mb-3">No historical scan sessions recorded.</p>
+    <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary-custom">Launch First Network Scan</a>
+</div>
+{% else %}
+<div class="card card-enterprise">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark-custom align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Target Subnet</th>
+                        <th>Scan Started</th>
+                        <th>Status</th>
+                        <th>Hosts</th>
+                        <th>Open Ports</th>
+                        <th>Risk Score</th>
+                        <th class="text-end pe-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for scan in scans %}
+                    <tr>
+                        <td class="ps-3 fw-bold">#{{ scan.id }}</td>
+                        <td><code class="fs-6 text-info">{{ scan.target_subnet }}</code></td>
+                        <td class="small text-muted">{{ scan.started_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                        <td>
+                            {% if scan.status == 'Completed' %}
+                                <span class="badge bg-success">Completed</span>
+                            {% elif scan.status == 'Running' %}
+                                <span class="badge bg-warning text-dark">Running</span>
+                            {% else %}
+                                <span class="badge bg-danger">Failed</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ scan.total_hosts }}</td>
+                        <td>{{ scan.open_ports_count }}</td>
+                        <td>
+                            <span class="badge {% if scan.overall_risk_score > 60 %}badge-critical{% elif scan.overall_risk_score > 30 %}badge-high{% else %}badge-low{% endif %}">
+                                Score: {{ scan.overall_risk_score }}
+                            </span>
+                        </td>
+                        <td class="text-end pe-3">
+                            <a href="{{ url_for('scanner.scan_detail', scan_id=scan.id) }}" class="btn btn-sm btn-outline-info me-1">
+                                <i class="bi bi-eye"></i> View
+                            </a>
+                            <form method="POST" action="{{ url_for('scanner.delete_scan', scan_id=scan.id) }}" class="d-inline" onsubmit="return confirm('Delete this scan session record?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

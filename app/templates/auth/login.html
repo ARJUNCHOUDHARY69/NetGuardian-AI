@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Login - NetGuardian AI{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card card-enterprise p-4">
+            <div class="text-center mb-4">
+                <i class="bi bi-shield-lock-fill text-info display-4"></i>
+                <h3 class="mt-2 fw-bold">Sign In</h3>
+                <p class="text-muted small">Access NetGuardian AI Security Auditor</p>
+            </div>
+            <form method="POST" action="{{ url_for('auth.login') }}">
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">USERNAME OR EMAIL</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-person"></i></span>
+                        <input type="text" name="username" class="form-control form-control-dark" placeholder="Enter username or email" required autofocus>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted small fw-bold">PASSWORD</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-key"></i></span>
+                        <input type="password" name="password" class="form-control form-control-dark" placeholder="Enter password" required>
+                    </div>
+                </div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="remember" name="remember">
+                    <label class="form-check-label text-muted small" for="remember">Remember login session</label>
+                </div>
+                <button type="submit" class="btn btn-primary-custom w-100 py-2 mt-2">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In to Auditor
+                </button>
+            </form>
+            <div class="text-center mt-4 border-top border-secondary pt-3">
+                <p class="text-muted small mb-0">Don't have an auditor account? <a href="{{ url_for('auth.register') }}" class="text-info text-decoration-none fw-bold">Register Here</a></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
