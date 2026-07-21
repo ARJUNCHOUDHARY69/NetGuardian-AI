@@ -8,6 +8,8 @@
 
 **NetGuardian AI** is a professional, production-grade defensive network security auditing platform. It empowers security administrators to discover authorized network hosts, audit open service ports, analyze risk postures, visualize interactive network topology graphs, and converse with an embedded **DeepSeek AI Copilot**.
 
+<img width="1916" height="843" alt="image" src="https://github.com/user-attachments/assets/0589adc7-4ab1-4aaf-bdf4-b5ae8ba2aa9f" />
+
 ---
 
 ## 🌟 Key Features
@@ -34,6 +36,8 @@
   - Features luminous statistical metrics, glowing severity badges, and dark glass card components.
 
 ---
+<img width="1887" height="647" alt="image" src="https://github.com/user-attachments/assets/ac902820-480d-4edc-b156-79ea1c6a2e2d" />
+
 
 ## 🛠️ Technology Stack
 
@@ -67,6 +71,9 @@ source venv/bin/activate
 # Install dependencies
 pip install -r requirements.txt
 ```
+
+<img width="532" height="672" alt="image" src="https://github.com/user-attachments/assets/07460254-0ee2-4e92-833d-b5b498295339" />
+
 
 ### 3. Environment Configuration
 Create a `.env` file in the root directory:
