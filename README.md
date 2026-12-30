@@ -22,6 +22,18 @@
 
 ---
 
+## Screenshots
+
+| Command Center | Wi-Fi Security Audit |
+| :---: | :---: |
+| ![Overview Dashboard](docs/images/01_dashboard.png) | ![Wi-Fi Security Audit](docs/images/02_wifi_audit.png) |
+| **RF Spectrum &amp; Channels** | **Attack-Path Topology** |
+| ![RF Spectrum Analyzer](docs/images/03_wifi_spectrum.png) | ![Network Topology Map](docs/images/04_scan_topology.png) |
+
+<sub>Rendered at 2× Retina (`2880×1800`) using neutral RFC-5737 example telemetry (`192.0.2.0/24` / `Office-WiFi-5G`) — zero personal network data.</sub>
+
+---
+
 ## Features
 
 - **Live LAN Auditing:** Parallel ICMP ARP-warming + post-sweep ARP harvest, async SSE streaming, protocol-aware banners, 40+ depth-scaled ports, Nmap support when installed, 100+ OUI / randomized MAC detection.
