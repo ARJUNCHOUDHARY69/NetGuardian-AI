@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Compliance Posture (NIST CSF 2.0 &amp; CIS v8) — NetGuardian AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Compliance &amp; Framework Posture Matrix</h1>
+    <p class="page-sub">Automated mapping of discovered network/Wi-Fi findings to NIST CSF 2.0, CIS Controls v8, and MITRE ATT&amp;CK</p>
+  </div>
+</div>
+
+<div class="grid grid-12 mb-16">
+  <div class="card col-span-5">
+    <div class="card-header"><h3 class="card-title">NIST CSF 2.0 Radar Coverage</h3><span class="badge badge-info">{{ posture.overall_compliance_score }}%</span></div>
+    <div class="card-body"><canvas id="nistRadar" height="250"></canvas></div>
+  </div>
+  <div class="card col-span-7">
+    <div class="card-header"><h3 class="card-title">Function-Level Readiness Breakdown</h3></div>
+    <div class="card-body">
+      {% for key, fn in posture.nist.items() %}
+      <div style="margin-bottom:13px;">
+        <div class="flex justify-between small mb-12" style="margin-bottom:5px;">
+          <strong>{{ key }} — {{ fn.label }}</strong>
+          <span class="mono">{{ fn.score }}% <span class="text-muted">({{ fn.issues }} open, {{ fn.critical }} crit)</span></span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:{{ fn.score }}%; background:{% if fn.score >= 80 %}#6fa87a{% elif fn.score >= 55 %}#d4a259{% else %}#cf6b63{% endif %};"></div></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">CIS Controls v8 Impact Summary</h3></div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Control ID</th><th>Open Issues</th><th>Critical</th><th>High</th></tr></thead>
+        <tbody>
+          {% for c in posture.cis %}
+          <tr><td class="mono-chip">{{ c.control }}</td><td class="fw-bold">{{ c.issues }}</td><td class="text-rose fw-bold">{{ c.critical }}</td><td class="text-amber fw-bold">{{ c.high }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted" style="text-align:center;padding:24px;">All mapped CIS controls clean.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">MITRE ATT&amp;CK Exposure Techniques</h3></div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Technique ID</th><th>Occurrences</th><th>Peak Severity</th></tr></thead>
+        <tbody>
+          {% for m in posture.mitre %}
+          <tr><td class="mono-chip">{{ m.id }}</td><td class="fw-bold">{{ m.issues }}</td><td><span class="badge badge-{{ m.severity|lower }}">{{ m.severity }}</span></td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted" style="text-align:center;padding:24px;">No ATT&amp;CK exposure paths mapped.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const axes = [
+      {% for key, fn in posture.nist.items() %}
+      { label: '{{ fn.label }}', value: {{ fn.score }} },
+      {% endfor %}
+    ];
+    const render = () => NGCharts.drawRadar(document.getElementById('nistRadar'), axes);
+    render();
+    window.addEventListener('resize', render);
+  });
+</script>
+{% endblock %}

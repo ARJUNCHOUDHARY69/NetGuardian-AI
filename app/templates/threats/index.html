@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Threat &amp; Anomaly Center — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Threat Detection &amp; Anomaly Center</h1>
+    <p class="page-sub">Pure-NumPy Isolation Forest ML outlier detection, ARP spoofing monitor, Evil Twin alerts &amp; Trusted Asset/BSSID Baseline</p>
+  </div>
+</div>
+
+<div class="grid grid-4 mb-16">
+  <div class="kpi rose"><div class="kpi-label">Unacknowledged Alerts</div><div class="kpi-value">{{ stats.open }}</div><div class="kpi-meta">{{ stats.critical }} Critical priority</div></div>
+  <div class="kpi amber"><div class="kpi-label">Spoof / Evil Twin Events</div><div class="kpi-value">{{ stats.spoof_events }}</div><div class="kpi-meta">Layer-2 &amp; RF integrity</div></div>
+  <div class="kpi indigo"><div class="kpi-label">ML Outliers (iForest)</div><div class="kpi-value">{{ stats.ml_outliers }}</div><div class="kpi-meta">Liu-Ting-Zhou (80 trees)</div></div>
+  <div class="kpi emerald"><div class="kpi-label">Trusted Baselines</div><div class="kpi-value">{{ stats.trusted_hosts }} <span style="font-size:14px;color:var(--text-muted);">hosts / {{ stats.trusted_aps }} APs</span></div><div class="kpi-meta">{{ arp_entries|length }} live ARP entries</div></div>
+</div>
+
+{% if arp_conflicts %}
+<div class="alert alert-danger mb-16">
+  <div><strong>&#9888; LIVE LOCAL ARP CONFLICT:</strong> {{ arp_conflicts[0].note }} ({{ arp_conflicts[0].mac or arp_conflicts[0].ip }})</div>
+</div>
+{% endif %}
+
+<div class="card mb-16">
+  <div class="card-body">
+    <div class="tabs" data-tab-group="threatTabs">
+      <button class="tab-btn active" data-tab="alerts">Anomaly Event Stream ({{ anomalies|length }})</button>
+      <button class="tab-btn" data-tab="baseline">Trusted Asset &amp; BSSID Baseline ({{ baselines|length }})</button>
+      <button class="tab-btn" data-tab="arp">Live System ARP Table ({{ arp_entries|length }})</button>
+    </div>
+
+    <div class="tab-panel active" data-panel-group="threatTabs" data-panel="alerts">
+      {% for ev in anomalies %}
+      <div class="diag-card sev-{{ ev.severity|lower }}" style="{% if ev.acknowledged %}opacity:0.55;{% endif %}">
+        <div class="flex items-center justify-between wrap gap-2">
+          <div class="flex items-center gap-2 wrap">
+            <span class="badge badge-{{ ev.severity|lower }}">{{ ev.severity }}</span>
+            <span class="badge badge-info">{{ ev.event_type }}</span>
+            {% if ev.is_simulation %}<span class="badge badge-sim">SIM</span>{% endif %}
+            <strong>{{ ev.title }}</strong>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="mono small text-muted">Intensity {{ '%.2f'|format(ev.score) }}</span>
+            <button type="button" class="btn btn-sm {% if ev.acknowledged %}btn-ghost{% else %}btn-emerald{% endif %} ack-btn" data-id="{{ ev.id }}">
+              {% if ev.acknowledged %}Reopen{% else %}Acknowledge{% endif %}
+            </button>
+          </div>
+        </div>
+        <div class="small text-muted" style="margin-top:6px;">{{ ev.description }}</div>
+        <div class="small" style="margin-top:5px;">
+          {% if ev.source_ip %}<span class="mono-chip">{{ ev.source_ip }}</span>{% endif %}
+          {% if ev.source_mac %}<span class="mono-chip">{{ ev.source_mac }}</span>{% endif %}
+          {% if ev.remediation %}<span class="text-muted" style="margin-left:8px;"><strong>Fix:</strong> {{ ev.remediation }}</span>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="text-muted" style="text-align:center; padding:32px;">No anomaly events recorded yet. Run a scan or load the Campus Lab Demo.</div>
+      {% endfor %}
+    </div>
+
+    <div class="tab-panel" data-panel-group="threatTabs" data-panel="baseline">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Kind</th><th>Identifier (MAC/BSSID)</th><th>Label / IP</th><th>Vendor</th><th>Trust</th><th></th></tr></thead>
+          <tbody>
+            {% for b in baselines %}
+            <tr id="base-row-{{ b.id }}">
+              <td><span class="badge badge-info">{{ b.asset_kind|upper }}</span></td>
+              <td class="mono">{{ b.identifier }}</td>
+              <td><strong>{{ b.label or '-' }}</strong> <span class="mono small text-muted">{{ b.ip_address or '' }}</span></td>
+              <td class="small">{{ b.vendor or '-' }}</td>
+              <td><span class="badge badge-low">{{ b.trust_state }}</span></td>
+              <td style="text-align:right;"><button class="btn btn-sm btn-danger del-base-btn" data-id="{{ b.id }}">Remove</button></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-muted" style="text-align:center;padding:24px;">No baselined assets yet. Trust hosts from Scan Details or AP BSSIDs from Wi-Fi Studio.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel-group="threatTabs" data-panel="arp">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>IP Address</th><th>Physical MAC</th><th>Vendor</th><th>Interface</th><th>Type</th></tr></thead>
+          <tbody>
+            {% for a in arp_entries %}
+            <tr>
+              <td class="mono-chip">{{ a.ip }}</td>
+              <td class="mono">{{ a.mac }}</td>
+              <td class="small">{{ a.vendor }}</td>
+              <td class="mono small text-muted">{{ a.interface }}</td>
+              <td><span class="badge badge-neutral">{{ a.type }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.ack-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          const res = await window.NG.apiFetch(`/api/anomalies/${btn.dataset.id}/ack`, { method: 'POST' });
+          btn.textContent = res.acknowledged ? 'Reopen' : 'Acknowledge';
+          btn.closest('.diag-card').style.opacity = res.acknowledged ? '0.55' : '1';
+          window.NG.toast(res.acknowledged ? 'Alert acknowledged' : 'Alert reopened', 'success');
+        } catch (err) { window.NG.toast(err.message, 'error'); }
+      });
+    });
+    document.querySelectorAll('.del-base-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          await window.NG.apiFetch(`/api/baseline/${btn.dataset.id}`, { method: 'DELETE' });
+          document.getElementById(`base-row-${btn.dataset.id}`)?.remove();
+          window.NG.toast('Baseline entry removed', 'success');
+        } catch (err) { window.NG.toast(err.message, 'error'); }
+      });
+    });
+  });
+</script>
+{% endblock %}

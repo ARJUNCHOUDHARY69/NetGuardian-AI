@@ -1,0 +1,20 @@
+# NetGuardian AI — Git Ignore (Strictly keeps private/local telemetry off GitHub)
+.env
+.env.*
+!.env.example
+instance/
+*.db
+*.sqlite3
+.secret_key
+__pycache__/
+*.pyc
+.pytest_cache/
+artifacts/
+.vscode/
+.idea/
+reports_output/
+screenshots/
+*.pdf
+*.sarif.json
+*.ps1
+scratch/

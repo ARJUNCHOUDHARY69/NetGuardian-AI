@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Register — NetGuardian AI v2.0{% endblock %}
+{% block auth_content %}
+<div class="auth-page">
+  <div class="card auth-card">
+    <div class="card-body" style="padding:28px;">
+      <div class="flex items-center gap-3 mb-16">
+        <div class="brand-mark" style="width:42px;height:42px;">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <h1 style="font-size:19px;margin:0;font-weight:800;">Create Auditor Profile</h1>
+          <div class="small text-muted">NetGuardian AI v2.0 Defensive Platform</div>
+        </div>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.register') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" name="username" class="input" placeholder="e.g. arjun_sec" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" name="email" class="input" placeholder="auditor@lab.local" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Organization / Lab</label>
+          <input type="text" name="organization" class="input" placeholder="University Cybersecurity Lab">
+        </div>
+        <div class="grid grid-2" style="gap:10px;">
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" name="password" class="input" placeholder="Min 8 chars + digit" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Confirm</label>
+            <input type="password" name="confirm_password" class="input" placeholder="Re-enter" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:10px;">Register Account</button>
+      </form>
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border); text-align:center;" class="small text-muted">
+        Already registered? <a href="{{ url_for('auth.login') }}" class="fw-bold">Sign In</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

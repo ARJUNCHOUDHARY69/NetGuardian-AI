@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Operator Profile — NetGuardian AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Operator Profile &amp; Audit Trail</h1>
+    <p class="page-sub">Account metadata and immutable security activity log</p>
+  </div>
+</div>
+<div class="grid grid-12">
+  <div class="card col-span-5">
+    <div class="card-header"><h3 class="card-title">Auditor Identity</h3></div>
+    <div class="card-body">
+      <div class="flex items-center gap-3 mb-16">
+        <div class="user-avatar" style="width:48px;height:48px;font-size:20px;">{{ user.username[0]|upper }}</div>
+        <div>
+          <div class="fw-bold" style="font-size:17px;">{{ user.username }}</div>
+          <div class="small text-muted">{{ user.email }}</div>
+        </div>
+      </div>
+      <table class="data-table">
+        <tr><td class="text-muted">Operator ID</td><td class="mono">AUD-{{ '%04d' % user.id }}</td></tr>
+        <tr><td class="text-muted">Role</td><td><span class="badge badge-info">{{ user.role|upper }}</span></td></tr>
+        <tr><td class="text-muted">Organization</td><td>{{ user.organization }}</td></tr>
+        <tr><td class="text-muted">Total Audits</td><td class="fw-bold">{{ user.scans.count() }}</td></tr>
+        <tr><td class="text-muted">Created</td><td class="small">{{ user.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card col-span-7">
+    <div class="card-header"><h3 class="card-title">Recent Security Audit Log</h3></div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Timestamp</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="mono small text-muted">{{ log.created_at.strftime('%m-%d %H:%M:%S') }}</td>
+            <td><span class="badge badge-neutral">{{ log.action }}</span></td>
+            <td class="mono">{{ log.target or '-' }}</td>
+            <td class="small text-muted">{{ log.details or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted" style="text-align:center;padding:24px;">No activity logged yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

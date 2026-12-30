@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}NetGuardian AI v2.0 — Network &amp; Cloud Wi-Fi Security Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/netguardian.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-shell">
+  <!-- Fixed NOC/SOC Sidebar -->
+  <aside class="sidebar" id="appSidebar">
+    <a href="{{ url_for('main.dashboard') }}" class="brand" style="text-decoration:none;">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">NetGuardian AI</div>
+        <div class="brand-sub">NOC / SOC v{{ app_version }}</div>
+      </div>
+    </a>
+
+    <div class="nav-section">Command</div>
+    <a href="{{ url_for('main.dashboard') }}" class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      Overview Dashboard
+    </a>
+    <a href="{{ url_for('wifi.studio') }}" class="nav-item {% if request.endpoint == 'wifi.studio' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+      Wi-Fi Cloud Studio
+    </a>
+    <a href="{{ url_for('wifi.audit_page') }}" class="nav-item {% if request.endpoint == 'wifi.audit_page' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M8.5 12.5a5 5 0 0 1 7 0"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Wi-Fi Security Audit
+    </a>
+
+    <div class="nav-section">Discovery &amp; Defense</div>
+    <a href="{{ url_for('scanner.new_scan') }}" class="nav-item {% if request.endpoint == 'scanner.new_scan' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 7.07 2.93L12 12"/><circle cx="12" cy="12" r="2"/></svg>
+      Launch Audit
+    </a>
+    <a href="{{ url_for('scanner.list_scans') }}" class="nav-item {% if request.endpoint in ('scanner.list_scans', 'scanner.scan_detail') %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+      Scans &amp; Topology
+    </a>
+    <a href="{{ url_for('scanner.compare_scans') }}" class="nav-item {% if request.endpoint == 'scanner.compare_scans' %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      Drift Compare
+    </a>
+
+    <div class="nav-section">Intelligence &amp; GRC</div>
+    <a href="{{ url_for('threats.index') }}" class="nav-item {% if request.endpoint and request.endpoint.startswith('threats.') %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Threat Center
+      {% if unread_anomalies %}<span class="nav-badge">{{ unread_anomalies }}</span>{% endif %}
+    </a>
+    <a href="{{ url_for('vulns.index') }}" class="nav-item {% if request.endpoint and request.endpoint.startswith('vulns.') %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Vulns &amp; CVE Intel
+    </a>
+    <a href="{{ url_for('compliance.index') }}" class="nav-item {% if request.endpoint and request.endpoint.startswith('compliance.') %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      Compliance (NIST)
+    </a>
+    <a href="{{ url_for('report.list_reports') }}" class="nav-item {% if request.endpoint and request.endpoint.startswith('report.') %}active{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+      Reports &amp; Exports
+    </a>
+
+    <div class="sidebar-footer">
+      <a href="{{ url_for('auth.profile') }}" class="user-pill" style="text-decoration:none; color:inherit;">
+        <div class="user-avatar">{{ current_user.username[0]|upper }}</div>
+        <div style="min-width:0;">
+          <div class="fw-bold small" style="overflow:hidden;text-overflow:ellipsis;">{{ current_user.username }}</div>
+          <div style="font-size:10.5px; color:var(--text-muted);">Local workspace</div>
+        </div>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="mobileNavBtn" class="mobile-toggle" aria-label="Toggle Menu">&#9776;</button>
+        <button id="cmdTrigger" class="search-trigger" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Search hosts, CVEs, pages...</span>
+          <span class="kbd">Ctrl+K</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <span class="status-chip"><span class="live-dot"></span> Live local sensor</span>
+        <span class="status-chip mono" id="utcClock">{{ now_utc.strftime('%H:%M:%S UTC') }}</span>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('scanner.new_scan') }}">New Audit</a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}" role="alert">
+              <span>{{ message }}</span>
+              <button type="button" class="btn btn-sm btn-ghost" style="padding:2px 7px;" onclick="this.parentElement.remove()">&times;</button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<!-- Ctrl+K Command Palette -->
+<div class="modal-backdrop" id="cmdBackdrop">
+  <div class="cmd-palette">
+    <div style="padding:12px 14px; border-bottom:1px solid var(--border);">
+      <input id="cmdInput" class="input mono" placeholder="Type IP, hostname, CVE, or page name..." autocomplete="off">
+    </div>
+    <div id="cmdResults" style="max-height:340px; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Floating AI Copilot Button & Drawer -->
+<button id="aiChatToggleBtn" class="ai-fab" type="button" title="Open NetGuardian AI Security Copilot" aria-label="AI Copilot">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/></svg>
+</button>
+
+<div id="aiChatDrawer" class="ai-drawer" aria-label="AI Security Copilot">
+  <div class="card-header">
+    <div>
+      <div class="card-title">NetGuardian AI Copilot</div>
+      <div style="font-size:10.5px; color:var(--emerald);">Context-Aware Defensive Analyst</div>
+    </div>
+    <button id="aiChatCloseBtn" class="btn btn-sm btn-ghost" type="button">&times;</button>
+  </div>
+  <div id="aiChatMessages" class="ai-messages">
+    <div class="ai-msg assistant">
+      <div class="ai-bubble">
+        <strong>Ready to analyze.</strong> I read your live scan posture, Wi-Fi RF health, CISA KEV queue, and anomaly alerts. Ask anything defensive or tap a chip below.
+      </div>
+    </div>
+  </div>
+  <div class="ai-chips">
+    <button class="btn btn-sm btn-ghost chat-chip-btn" type="button" data-prompt="Summarize my network posture">Posture</button>
+    <button class="btn btn-sm btn-ghost chat-chip-btn" type="button" data-prompt="Fix my Wi-Fi issues">Fix Wi-Fi</button>
+    <button class="btn btn-sm btn-ghost chat-chip-btn" type="button" data-prompt="What should I patch first?">KEV Priority</button>
+    <button class="btn btn-sm btn-ghost chat-chip-btn" type="button" data-prompt="Analyze anomalies">Anomalies</button>
+  </div>
+  <form id="aiChatForm" style="display:flex; gap:8px; padding:10px 12px; background:var(--bg-sidebar); border-top:1px solid var(--border);">
+    <input id="aiChatInput" class="input" placeholder="Ask about Wi-Fi, CVEs, ARP spoof..." style="padding:7px 10px;" required>
+    <button type="submit" class="btn btn-primary btn-sm">Send</button>
+  </form>
+</div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/core.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chatbot.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

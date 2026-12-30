@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Executive NOC/SOC Dashboard — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Executive Security Command Center
+      {% if has_scans and stats.is_simulation %}<span class="badge badge-sim" style="vertical-align:middle;margin-left:8px;">CAMPUS LAB SIMULATION</span>{% endif %}
+    </h1>
+    <p class="page-sub">Unified LAN posture, Cloud Wi-Fi health, CISA KEV triage, and ML anomaly telemetry</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('wifi.studio') }}" class="btn btn-ghost">Wi-Fi Cloud Studio</a>
+    <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary">Launch Network Audit</a>
+  </div>
+</div>
+
+{% if not has_scans %}
+<div class="card">
+  <div class="card-body empty-state">
+    <div class="empty-icon">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <h2 style="margin:0 0 8px;">No Telemetry Captured Yet</h2>
+    <p class="text-muted" style="max-width:560px; margin:0 auto 20px;">
+      Run an authorized local subnet audit, inspect live Wi-Fi RF health right now, or load the offline <strong>Campus Lab Simulation</strong> to explore Evil Twin alerts, Isolation Forest anomalies, attack-path graphs, and KEV prioritization.
+    </p>
+    <div class="flex gap-3 wrap" style="justify-content:center;">
+      <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary">Start Authorized Scan</a>
+      <a href="{{ url_for('wifi.studio') }}" class="btn">Inspect Live Wi-Fi Health</a>
+      <button type="button" class="btn btn-amber" onclick="window.NG.loadDemoLab(this)">Load Campus Lab Demo</button>
+    </div>
+  </div>
+</div>
+{% else %}
+
+<!-- Top KPI Strip -->
+<div class="grid grid-4 mb-16">
+  <div class="kpi {% if stats.health_score >= 75 %}emerald{% elif stats.health_score >= 55 %}amber{% else %}rose{% endif %}">
+    <div class="kpi-label">Network Health Index</div>
+    <div class="kpi-value">{{ stats.health_score }}<span style="font-size:15px;color:var(--text-muted);">/100</span> <span class="badge {% if stats.health_score >= 75 %}badge-low{% elif stats.health_score >= 55 %}badge-medium{% else %}badge-critical{% endif %}" style="vertical-align:middle;">{{ stats.security_grade }}</span></div>
+    <div class="kpi-meta">Risk Exposure: {{ stats.latest_risk_score }}/100 &bull; {{ stats.total_scans }} audits</div>
+  </div>
+  <div class="kpi cyan">
+    <div class="kpi-label">Active Assets &amp; Ports</div>
+    <div class="kpi-value">{{ stats.total_devices }} <span style="font-size:15px;color:var(--text-muted);">hosts</span></div>
+    <div class="kpi-meta">{{ stats.total_open_ports }} open sockets on <span class="mono-chip">{{ latest_scan.target_subnet }}</span></div>
+  </div>
+  <div class="kpi rose">
+    <div class="kpi-label">Critical &amp; CISA KEV</div>
+    <div class="kpi-value">{{ stats.critical_findings }} <span style="font-size:15px;color:#fda4af;">/ {{ stats.kev_count }} KEV</span></div>
+    <div class="kpi-meta">{{ stats.high_findings }} High &bull; {{ stats.open_anomalies }} open anomalies</div>
+  </div>
+  <div class="kpi indigo">
+    <div class="kpi-label">Cloud Wi-Fi Health</div>
+    <div class="kpi-value">{% if stats.wifi_health is not none %}{{ stats.wifi_health }}<span style="font-size:15px;color:var(--text-muted);">/100</span>{% else %}--{% endif %}</div>
+    <div class="kpi-meta">{% if latest_wifi %}{{ latest_wifi.ssid or 'Offline' }} &bull; {{ latest_wifi.band or '' }} Ch {{ latest_wifi.channel or '-' }}{% else %}<a href="{{ url_for('wifi.studio') }}">Run Wi-Fi audit &rarr;</a>{% endif %}</div>
+  </div>
+</div>
+
+<!-- Row 2: Gauges + Trend + Severity Donut -->
+<div class="grid grid-12 mb-16">
+  <div class="card col-span-4">
+    <div class="card-header"><h3 class="card-title">Security Posture Gauge</h3><span class="badge badge-info">Grade {{ stats.security_grade }}</span></div>
+    <div class="card-body"><canvas id="dashHealthGauge" height="195"></canvas></div>
+  </div>
+  <div class="card col-span-4">
+    <div class="card-header"><h3 class="card-title">Severity Distribution</h3><a href="{{ url_for('vulns.index') }}" class="small">Triage &rarr;</a></div>
+    <div class="card-body"><canvas id="dashDonut" height="210"></canvas></div>
+  </div>
+  <div class="card col-span-4">
+    <div class="card-header"><h3 class="card-title">Posture Trend (Health vs Risk)</h3><a href="{{ url_for('scanner.compare_scans') }}" class="small">Diff &rarr;</a></div>
+    <div class="card-body"><canvas id="dashTrend" height="210"></canvas></div>
+  </div>
+</div>
+
+<!-- Row 3: Live Topology Preview + Top Priority KEV Findings -->
+<div class="grid grid-12 mb-16">
+  <div class="card col-span-7">
+    <div class="card-header">
+      <h3 class="card-title">Interactive Attack-Path &amp; Subnet Topology</h3>
+      <a href="{{ url_for('scanner.scan_detail', scan_id=latest_scan.id) }}" class="btn btn-sm btn-ghost">Full Explorer &rarr;</a>
+    </div>
+    <div class="card-body" style="padding:10px;">
+      <div class="canvas-box" id="dashTopology" style="height:310px;"></div>
+    </div>
+  </div>
+
+  <div class="card col-span-5">
+    <div class="card-header">
+      <h3 class="card-title">Top Prioritized Risks (CVSS &times; EPSS &times; KEV)</h3>
+      <a href="{{ url_for('vulns.index') }}" class="small">View All</a>
+    </div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Sev</th><th>Finding</th><th>Host</th><th>Score</th></tr></thead>
+        <tbody>
+          {% for f in top_findings %}
+          <tr>
+            <td>
+              <span class="badge badge-{{ f.severity|lower }}">{{ f.severity }}</span>
+              {% if f.is_kev %}<div style="margin-top:3px;"><span class="badge badge-kev">KEV</span></div>{% endif %}
+            </td>
+            <td>
+              <div class="fw-bold" style="font-size:12px;">{{ f.title[:48] }}{% if f.title|length > 48 %}&hellip;{% endif %}</div>
+              <div class="small text-muted mono">{{ f.cve_reference or f.category }}</div>
+            </td>
+            <td class="mono small">{{ f.device.ip_address }}</td>
+            <td class="mono fw-bold">{{ f.priority_score|round|int }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-muted" style="text-align:center;padding:24px;">No open findings. Great posture!</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Row 4: Active Anomaly Feed + Recent Audit Sessions -->
+<div class="grid grid-12">
+  <div class="card col-span-5">
+    <div class="card-header">
+      <h3 class="card-title">Threat &amp; Anomaly Stream</h3>
+      <a href="{{ url_for('threats.index') }}" class="small">Threat Center &rarr;</a>
+    </div>
+    <div class="card-body p0">
+      {% for ev in recent_anomalies %}
+      <div style="padding:11px 16px; border-bottom:1px solid rgba(148,163,184,0.08);">
+        <div class="flex items-center justify-between gap-2">
+          <span class="badge badge-{{ ev.severity|lower }}">{{ ev.event_type }}</span>
+          <span class="mono small text-muted">Score {{ '%.2f'|format(ev.score) }}</span>
+        </div>
+        <div class="fw-bold small" style="margin-top:4px;">{{ ev.title }}</div>
+        <div class="small text-muted" style="margin-top:2px;">{{ ev.source_ip or '' }} {% if ev.source_mac %}&bull; <span class="mono">{{ ev.source_mac }}</span>{% endif %}</div>
+      </div>
+      {% else %}
+      <div class="text-muted small" style="padding:24px; text-align:center;">No active anomaly events detected.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card col-span-7">
+    <div class="card-header">
+      <h3 class="card-title">Recent Audit Sessions</h3>
+      <a href="{{ url_for('scanner.list_scans') }}" class="small">History &rarr;</a>
+    </div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Subnet</th><th>Status</th><th>Hosts</th><th>Health</th><th></th></tr></thead>
+        <tbody>
+          {% for s in recent_scans %}
+          <tr>
+            <td class="mono">#{{ s.id }}</td>
+            <td>
+              <span class="mono-chip">{{ s.target_subnet }}</span>
+              {% if s.is_simulation %}<span class="badge badge-sim" style="margin-left:4px;">SIM</span>{% endif %}
+            </td>
+            <td><span class="badge {% if s.status == 'Completed' %}badge-low{% elif s.status == 'Running' %}badge-info{% else %}badge-medium{% endif %}">{{ s.status }}</span></td>
+            <td>{{ s.total_hosts }}</td>
+            <td><span class="badge {% if s.health_score >= 75 %}badge-low{% elif s.health_score >= 55 %}badge-medium{% else %}badge-critical{% endif %}">{{ s.health_score }}/100 ({{ s.security_grade }})</span></td>
+            <td style="text-align:right;"><a href="{{ url_for('scanner.scan_detail', scan_id=s.id) }}" class="btn btn-sm btn-ghost">Open</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if has_scans %}
+<script src="{{ url_for('static', filename='js/topology.js') }}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const drawAll = () => {
+      NGCharts.drawRadialGauge(document.getElementById('dashHealthGauge'), {{ stats.health_score }}, 'GRADE {{ stats.security_grade }}', 'NIST CSF 2.0: {{ compliance.overall_compliance_score }}%');
+      NGCharts.drawDonut(document.getElementById('dashDonut'), [
+        { label: 'Critical', value: {{ stats.critical_findings }}, color: '#ef4444' },
+        { label: 'High', value: {{ stats.high_findings }}, color: '#f97316' },
+        { label: 'Medium', value: {{ stats.medium_findings }}, color: '#eab308' },
+        { label: 'Low', value: {{ stats.low_findings }}, color: '#10b981' }
+      ]);
+      NGCharts.drawAreaTrend(document.getElementById('dashTrend'), {{ trend_data | tojson }});
+    };
+    drawAll();
+    window.addEventListener('resize', drawAll);
+    NGTopology.mount('dashTopology', {{ topology_preview | tojson }}, {
+      height: 310, compact: true, showLateral: true,
+      onSelect: () => { window.location.href = '{{ url_for("scanner.scan_detail", scan_id=latest_scan.id) }}'; }
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

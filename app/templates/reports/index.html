@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Executive Reports &amp; Exports — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Executive Report Repository &amp; Multi-Format Exports</h1>
+    <p class="page-sub">ReportLab vector PDF, standalone HTML, JSON, CSV, and OASIS SARIF 2.1.0 — stamped with SHA-256 integrity hashes</p>
+  </div>
+</div>
+
+{% if scans %}
+<div class="card mb-16">
+  <div class="card-header"><h3 class="card-title">Generate New Report From Audit</h3></div>
+  <div class="card-body flex gap-3 wrap items-center">
+    {% set latest = scans[0] %}
+    <div class="small">Latest Audit: <span class="mono-chip">#{{ latest.id }} &bull; {{ latest.target_subnet }}</span> (Grade {{ latest.security_grade }})</div>
+    <div class="flex gap-2 wrap" style="margin-left:auto;">
+      {% for fmt in ['pdf', 'html', 'sarif', 'json', 'csv'] %}
+      <form method="POST" action="{{ url_for('report.generate', scan_id=latest.id, fmt=fmt) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm {% if fmt == 'pdf' %}btn-primary{% else %}btn-ghost{% endif %}">Generate {{ fmt|upper }}</button>
+      </form>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title">Generated Artifacts ({{ reports|length }})</h3></div>
+  <div class="card-body p0 table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Filename</th><th>Format</th><th>Subnet</th><th>Size</th><th>SHA-256 Checksum</th><th>Generated</th><th></th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td class="mono small fw-bold">{{ r.filename }}</td>
+          <td><span class="badge {% if r.report_format == 'pdf' %}badge-critical{% elif r.report_format == 'sarif' %}badge-info{% else %}badge-low{% endif %}">{{ r.report_format|upper }}</span></td>
+          <td class="mono-chip">{{ r.scan.target_subnet }}</td>
+          <td class="mono small text-muted">{{ ((r.file_size_bytes or 0) / 1024)|round(1) }} KB</td>
+          <td class="mono small text-muted" title="{{ r.sha256_checksum }}">{{ (r.sha256_checksum or '')[:16] }}&hellip;</td>
+          <td class="mono small text-muted">{{ r.generated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td style="text-align:right;"><a href="{{ url_for('report.download_report', report_id=r.id) }}" class="btn btn-sm btn-primary">Download</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted" style="text-align:center;padding:30px;">No reports generated yet. Run an audit or load the Campus Lab Demo.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

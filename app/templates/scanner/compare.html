@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Scan Drift Comparison — NetGuardian AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Network Posture &amp; Asset Drift Comparison</h1>
+    <p class="page-sub">Compare two completed audits to detect newly joined hosts, vanished nodes, and opened/closed service ports</p>
+  </div>
+</div>
+
+{% if scans|length < 2 %}
+<div class="card"><div class="card-body empty-state">
+  <h3>Need At Least Two Completed Audits</h3>
+  <p class="text-muted">Execute a second scan (or load the Campus Lab Demo) to inspect historical drift.</p>
+  <button type="button" class="btn btn-amber" onclick="window.NG.loadDemoLab(this)">Load Lab Demo</button>
+</div></div>
+{% else %}
+<div class="card mb-16"><div class="card-body">
+  <form method="GET" action="{{ url_for('scanner.compare_scans') }}" class="flex gap-3 wrap items-center">
+    <div style="min-width:240px;">
+      <label class="form-label">Baseline Scan</label>
+      <select name="base" class="select">
+        {% for s in scans %}<option value="{{ s.id }}" {% if base_scan and base_scan.id == s.id %}selected{% endif %}>#{{ s.id }} — {{ s.target_subnet }} ({{ s.started_at.strftime('%Y-%m-%d %H:%M') }})</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:240px;">
+      <label class="form-label">Current Scan</label>
+      <select name="curr" class="select">
+        {% for s in scans %}<option value="{{ s.id }}" {% if curr_scan and curr_scan.id == s.id %}selected{% endif %}>#{{ s.id }} — {{ s.target_subnet }} ({{ s.started_at.strftime('%Y-%m-%d %H:%M') }})</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary" style="margin-top:18px;">Compute Diff</button>
+  </form>
+</div></div>
+
+{% if diff %}
+<div class="grid grid-4 mb-16">
+  <div class="kpi {% if diff.health_delta >= 0 %}emerald{% else %}rose{% endif %}">
+    <div class="kpi-label">Health Score Delta</div>
+    <div class="kpi-value">{{ '%+d'|format(diff.health_delta) }}</div>
+    <div class="kpi-meta">{{ base_scan.health_score }} &rarr; {{ curr_scan.health_score }}</div>
+  </div>
+  <div class="kpi cyan"><div class="kpi-label">New Hosts Joined</div><div class="kpi-value">{{ diff.new_hosts|length }}</div></div>
+  <div class="kpi amber"><div class="kpi-label">Removed Hosts</div><div class="kpi-value">{{ diff.removed_hosts|length }}</div></div>
+  <div class="kpi rose"><div class="kpi-label">Hosts w/ Port Changes</div><div class="kpi-value">{{ diff.port_changes|length }}</div></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">New / Vanished Assets</h3></div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Change</th><th>IP</th><th>Hostname</th><th>Vendor</th></tr></thead>
+        <tbody>
+          {% for h in diff.new_hosts %}<tr><td><span class="badge badge-low">+ NEW</span></td><td class="mono">{{ h.ip_address }}</td><td>{{ h.hostname }}</td><td class="small">{{ h.vendor }}</td></tr>{% endfor %}
+          {% for h in diff.removed_hosts %}<tr><td><span class="badge badge-danger badge-critical">- GONE</span></td><td class="mono">{{ h.ip_address }}</td><td>{{ h.hostname }}</td><td class="small">{{ h.vendor }}</td></tr>{% endfor %}
+          {% if not diff.new_hosts and not diff.removed_hosts %}<tr><td colspan="4" class="text-muted" style="text-align:center;padding:20px;">Asset membership unchanged.</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Port Drift Matrix</h3></div>
+    <div class="card-body p0 table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Host IP</th><th>Opened Ports</th><th>Closed Ports</th></tr></thead>
+        <tbody>
+          {% for pc in diff.port_changes %}
+          <tr>
+            <td class="mono">{{ pc.ip }}</td>
+            <td class="mono text-rose">{% if pc.added %}+{{ pc.added|join(', +') }}{% else %}-{% endif %}</td>
+            <td class="mono text-emerald">{% if pc.closed %}-{{ pc.closed|join(', -') }}{% else %}-{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted" style="text-align:center;padding:20px;">No port changes detected between selected audits.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

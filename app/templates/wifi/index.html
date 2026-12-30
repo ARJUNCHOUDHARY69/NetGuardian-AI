@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Wi-Fi Cloud Diagnostics Studio — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Wi-Fi Cloud Diagnostics &amp; Self-Healing Studio
+      {% if wifi.is_simulation %}<span class="badge badge-sim" style="vertical-align:middle;margin-left:8px;">CAMPUS RF LAB SIMULATION</span>{% else %}<span class="badge badge-low" style="vertical-align:middle;margin-left:8px;">LIVE HOST TELEMETRY</span>{% endif %}
+    </h1>
+    <p class="page-sub">Mist AI / UniFi / Ekahau-inspired RF health scoring, channel overlap analyzer, Evil Twin watchdog, predictive floor-plan heatmap, and fix playbooks</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('wifi.audit_page') }}" class="btn btn-primary">Deep Wi-Fi Audit</a>
+    <a href="{{ url_for('wifi.studio', live=1) }}" class="btn btn-ghost">Refresh Live Scan</a>
+    <button id="runLatencyBtn" type="button" class="btn btn-ghost">UX Latency Probe</button>
+    <a href="{{ url_for('wifi.download_hardening_script') }}" class="btn btn-emerald">Fix Script (.ps1)</a>
+  </div>
+</div>
+
+<!-- Health Sub-Score Row -->
+<div class="grid grid-12 mb-16">
+  <div class="card col-span-3" style="grid-column: span 3;">
+    <div class="card-header"><h3 class="card-title">Cloud Wi-Fi Health</h3></div>
+    <div class="card-body"><canvas id="wifiHealthGauge" height="195"></canvas></div>
+  </div>
+  <div class="col-span-9 grid grid-4" style="grid-column: span 9; align-content:stretch;">
+    <div class="kpi cyan">
+      <div class="kpi-label">RF Signal &amp; Link</div>
+      <div class="kpi-value">{{ wifi.scores.rf_score }}<span style="font-size:14px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">{% if wifi.interface.connected %}{{ wifi.interface.rssi_dbm }} dBm ({{ wifi.interface.signal_pct }}%) &bull; {{ wifi.interface.rx_rate_mbps or '-' }} Mbps{% else %}Disconnected{% endif %}</div>
+    </div>
+    <div class="kpi {% if wifi.scores.security_score >= 80 %}emerald{% elif wifi.scores.security_score >= 55 %}amber{% else %}rose{% endif %}">
+      <div class="kpi-label">Wireless Security</div>
+      <div class="kpi-value">{{ wifi.scores.security_score }}<span style="font-size:14px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">{{ wifi.interface.authentication or 'N/A' }} &bull; {{ wifi.interface.cipher or '' }}</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-label">Spectrum Cleanliness</div>
+      <div class="kpi-value">{{ wifi.scores.congestion_score }}<span style="font-size:14px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">Best: 2.4G Ch <strong>{{ wifi.spectrum.recommended_24 }}</strong> &bull; 5G Ch <strong>{{ wifi.spectrum.recommended_5 }}</strong></div>
+    </div>
+    <div class="kpi indigo">
+      <div class="kpi-label">UX Latency Score</div>
+      <div class="kpi-value" id="uxScoreValue">{{ wifi.scores.ux_score }}<span style="font-size:14px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">{% if wifi.evil_twins %}<span class="badge badge-critical">{{ wifi.evil_twins|length }} Evil Twin!</span>{% else %}{{ wifi.networks|length }} APs &bull; {{ wifi.issues|length }} findings{% endif %}</div>
+    </div>
+
+    <!-- Connected Interface Summary Strip -->
+    <div class="card col-span-12" style="grid-column: span 4;">
+      <div class="card-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; padding:12px 16px;">
+        <div><div class="kpi-label">SSID</div><div class="fw-bold text-cyan">{{ wifi.interface.ssid or 'Not Connected' }}</div></div>
+        <div><div class="kpi-label">AP BSSID &amp; Vendor</div><div class="mono small">{{ wifi.interface.bssid or 'N/A' }}</div><div class="small text-muted">{{ wifi.interface.bssid_vendor }}</div></div>
+        <div><div class="kpi-label">Band / Channel</div><div class="fw-bold">{{ wifi.interface.band or '-' }} &bull; Ch {{ wifi.interface.channel or '-' }}</div></div>
+        <div><div class="kpi-label">PHY Standard</div><div class="fw-bold">{{ wifi.interface.generation }}</div><div class="small text-muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ wifi.interface.adapter_description }}</div></div>
+        <div><div class="kpi-label">Gateway / DNS</div><div class="mono small">{{ wifi.gateway or 'N/A' }}</div><div class="small text-muted mono">{{ (wifi.dns_servers or ['Auto'])|join(', ') }}</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Evil Twin Critical Banner -->
+{% if wifi.evil_twins %}
+<div class="alert alert-danger mb-16">
+  <div>
+    <strong>&#9888; EVIL TWIN / ROGUE AP ALERT:</strong>
+    {{ wifi.evil_twins[0].description }}
+  </div>
+  <a href="{{ url_for('threats.index') }}" class="btn btn-sm btn-danger">Investigate</a>
+</div>
+{% endif %}
+
+<!-- Studio Tabs -->
+<div class="card mb-16">
+  <div class="card-body">
+    <div class="tabs" data-tab-group="wifiTabs">
+      <button class="tab-btn active" data-tab="diagnose">Diagnose &amp; Fix ({{ wifi.issues|length }})</button>
+      <button class="tab-btn" data-tab="spectrum">RF Spectrum &amp; Channels</button>
+      <button class="tab-btn" data-tab="heatmap">Floor-Plan Heatmap</button>
+      <button class="tab-btn" data-tab="latency">UX Latency Pipeline</button>
+      <button class="tab-btn" data-tab="aps">AP Inventory ({{ wifi.networks|length }})</button>
+    </div>
+
+    <!-- TAB 1: DIAGNOSE & FIX -->
+    <div class="tab-panel active" data-panel-group="wifiTabs" data-panel="diagnose">
+      <div class="grid grid-12">
+        <div class="col-span-8">
+          {% for iss in wifi.issues %}
+          <div class="diag-card sev-{{ iss.severity|lower }}">
+            <div class="flex items-center justify-between gap-2 wrap">
+              <div class="flex items-center gap-2">
+                <span class="badge badge-{{ iss.severity|lower }}">{{ iss.severity }}</span>
+                <span class="badge badge-neutral">{{ iss.category }}</span>
+                <strong style="font-size:13.5px;">{{ iss.title }}</strong>
+              </div>
+              <span class="small mono text-muted">{{ iss.nist_control }} &bull; {{ iss.cis_control }}</span>
+            </div>
+            <div class="small text-muted" style="margin-top:6px;"><strong>Root Cause:</strong> {{ iss.root_cause }}</div>
+            <div class="small" style="margin-top:4px; color:#cbd5e1;"><strong>Impact:</strong> {{ iss.impact }}</div>
+            <ul style="margin:8px 0 6px; padding-left:18px; font-size:12.5px; color:#e2e8f0;">
+              {% for step in iss.fix_steps %}<li>{{ step }}</li>{% endfor %}
+            </ul>
+            {% if iss.cli_hint %}<div class="cli-snippet">{{ iss.cli_hint }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="col-span-4">
+          <div class="card" style="background:var(--bg-input);">
+            <div class="card-header"><h3 class="card-title">Router Auto-Hardening Plan</h3></div>
+            <div class="card-body">
+              <div class="small text-muted mb-12">Optimal non-overlapping channel plan computed from live interference scores:</div>
+              <div class="grid grid-2 mb-12" style="gap:8px;">
+                <div style="background:var(--bg-surface); border:1px solid rgba(16,185,129,0.4); border-radius:9px; padding:10px; text-align:center;">
+                  <div class="kpi-label">2.4 GHz (20 MHz)</div>
+                  <div style="font-size:24px;font-weight:800;color:var(--emerald);">Ch {{ wifi.spectrum.recommended_24 }}</div>
+                </div>
+                <div style="background:var(--bg-surface); border:1px solid rgba(34,211,238,0.4); border-radius:9px; padding:10px; text-align:center;">
+                  <div class="kpi-label">5 GHz (Non-DFS)</div>
+                  <div style="font-size:24px;font-weight:800;color:var(--cyan);">Ch {{ wifi.spectrum.recommended_5 }}</div>
+                </div>
+              </div>
+              {% for item in checklist %}
+              <div style="padding:8px 0; border-bottom:1px solid var(--border);">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="fw-bold small">{{ item.title }}</span>
+                  <span class="badge badge-{{ 'critical' if item.priority == 'Critical' else ('high' if item.priority == 'High' else 'medium') }}">{{ item.priority }}</span>
+                </div>
+                <div class="small text-muted" style="margin-top:3px;">{{ item.steps }}</div>
+              </div>
+              {% endfor %}
+              <a href="{{ url_for('wifi.download_hardening_script') }}" class="btn btn-primary mt-12" style="width:100%;">Download Safe PowerShell Audit</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: SPECTRUM ANALYZER -->
+    <div class="tab-panel" data-panel-group="wifiTabs" data-panel="spectrum">
+      <div class="grid grid-2">
+        <div class="card" style="background:#171614;">
+          <div class="card-header"><h3 class="card-title">2.4 GHz Spectral Overlap (Ch 1–13)</h3><span class="badge badge-low">Optimal: Ch {{ wifi.spectrum.recommended_24 }}</span></div>
+          <div class="card-body"><canvas id="spec24Canvas" height="250"></canvas></div>
+        </div>
+        <div class="card" style="background:#171614;">
+          <div class="card-header"><h3 class="card-title">5 GHz UNII Spectrum (Ch 36–165)</h3><span class="badge badge-info">Optimal: Ch {{ wifi.spectrum.recommended_5 }}</span></div>
+          <div class="card-body"><canvas id="spec5Canvas" height="250"></canvas></div>
+        </div>
+      </div>
+      <div class="small text-muted mt-12">
+        Overlap modeling uses cosine adjacent-channel weighting on 2.4 GHz (channels 1, 6, and 11 are non-overlapping at 20 MHz) and avoids DFS radar channels on 5 GHz (52–144).
+      </div>
+    </div>
+
+    <!-- TAB 3: FLOOR-PLAN HEATMAP -->
+    <div class="tab-panel" data-panel-group="wifiTabs" data-panel="heatmap">
+      <div class="flex items-center justify-between wrap gap-2 mb-12">
+        <div>
+          <strong class="small">Drag AP markers to simulate wall attenuation &amp; dead-zone coverage</strong>
+          <span class="small text-muted" style="margin-left:8px;">(Predictive log-distance path-loss model anchored to live RSSI)</span>
+        </div>
+        <div class="flex gap-2 items-center">
+          <span id="heatmapCoverageBadge" class="badge badge-info">Calculating...</span>
+          <button id="toggleMeshBtn" type="button" class="btn btn-sm btn-emerald">Toggle 2nd Mesh AP</button>
+          <button id="resetHeatmapBtn" type="button" class="btn btn-sm btn-ghost">Reset</button>
+        </div>
+      </div>
+      <div class="canvas-box"><canvas id="rfHeatmapCanvas" height="340"></canvas></div>
+      <div class="flex gap-3 wrap small text-muted mt-12">
+        <span><span style="display:inline-block;width:11px;height:11px;background:#6fa87a;border-radius:3px;"></span> &ge; -48 dBm Excellent</span>
+        <span><span style="display:inline-block;width:11px;height:11px;background:#d4a259;border-radius:3px;"></span> -58 to -67 dBm Good</span>
+        <span><span style="display:inline-block;width:11px;height:11px;background:#d97757;border-radius:3px;"></span> -68 to -75 dBm Fair</span>
+        <span><span style="display:inline-block;width:11px;height:11px;background:#a84e48;border-radius:3px;"></span> &lt; -75 dBm Dead Zone</span>
+      </div>
+    </div>
+
+    <!-- TAB 4: UX LATENCY PIPELINE -->
+    <div class="tab-panel" data-panel-group="wifiTabs" data-panel="latency">
+      <div class="grid grid-12">
+        <div class="col-span-7">
+          <div class="card" style="background:#171614;">
+            <div class="card-header"><h3 class="card-title">End-to-End First-Connect Latency Breakdown</h3><span class="small text-muted">Click "Run UX Latency Probe" to sample live</span></div>
+            <div class="card-body"><canvas id="latencyCanvas" height="200"></canvas></div>
+          </div>
+        </div>
+        <div class="col-span-5">
+          <div class="card" style="background:var(--bg-input);">
+            <div class="card-header"><h3 class="card-title">DNS Resolver Benchmark</h3></div>
+            <div class="card-body p0 table-wrap">
+              <table class="data-table" id="dnsBenchTable">
+                <thead><tr><th>Resolver</th><th>IP</th><th>RTT</th><th>DoH</th></tr></thead>
+                <tbody>
+                  {% if wifi.latency and wifi.latency.dns_benchmarks %}
+                    {% for d in wifi.latency.dns_benchmarks %}
+                    <tr>
+                      <td class="fw-bold">{{ d.label }}</td>
+                      <td class="mono">{{ d.ip }}</td>
+                      <td class="mono">{{ d.rtt_ms if d.rtt_ms is not none else 'Timeout' }}{% if d.rtt_ms is not none %} ms{% endif %}</td>
+                      <td>{% if d.supports_doh %}<span class="badge badge-low">Yes</span>{% else %}<span class="badge badge-neutral">No</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                  {% else %}
+                    <tr><td colspan="4" class="text-muted" style="text-align:center;padding:20px;">Press "Run UX Latency Probe" to benchmark current DNS vs 1.1.1.1 / 9.9.9.9 / 8.8.8.8.</td></tr>
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: VISIBLE AP INVENTORY -->
+    <div class="tab-panel" data-panel-group="wifiTabs" data-panel="aps">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>SSID</th><th>BSSID</th><th>Vendor</th><th>Band / Ch</th><th>Standard</th><th>Signal / RSSI</th><th>Security</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for ap in wifi.networks %}
+            <tr>
+              <td class="fw-bold">{{ ap.ssid }} {% if ap.is_connected %}<span class="badge badge-low">CONNECTED</span>{% endif %}</td>
+              <td class="mono small">{{ ap.bssid }}</td>
+              <td class="small">{{ ap.vendor }}</td>
+              <td>{{ ap.band }} &bull; Ch {{ ap.channel or '-' }}</td>
+              <td class="small">{{ ap.generation }}</td>
+              <td class="mono">{{ ap.signal_pct if ap.signal_pct is not none else '-' }}% ({{ ap.rssi_dbm if ap.rssi_dbm is not none else '-' }} dBm)</td>
+              <td>
+                {% set auth_up = (ap.authentication or '')|upper %}
+                <span class="badge {% if 'OPEN' in auth_up or 'WEP' in auth_up %}badge-critical{% elif 'WPA3' in auth_up %}badge-low{% elif 'TKIP' in (ap.encryption or '')|upper %}badge-high{% else %}badge-info{% endif %}">{{ ap.authentication }}</span>
+              </td>
+              <td>
+                {% if ap.bssid and ap.bssid != 'N/A' %}
+                <button class="btn btn-sm btn-ghost trust-ap-btn" data-bssid="{{ ap.bssid }}" data-ssid="{{ ap.ssid }}" data-vendor="{{ ap.vendor }}">
+                  {% if ap.bssid|lower in whitelisted_bssids %}Trusted{% else %}Trust BSSID{% endif %}
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-muted" style="text-align:center;padding:24px;">No wireless access points captured. Try "Campus RF Lab Demo".</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/wifi_studio.js') }}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const wifiData = {{ wifi | tojson }};
+    let currentLatency = wifiData.latency;
+
+    function drawWifiVisuals() {
+      NGCharts.drawRadialGauge(
+        document.getElementById('wifiHealthGauge'),
+        wifiData.scores.health_score,
+        wifiData.scores.health_score >= 75 ? 'HEALTHY' : (wifiData.scores.health_score >= 55 ? 'DEGRADED' : 'AT RISK'),
+        `${wifiData.issues.length} diagnostic item(s)`
+      );
+      NGWifi.drawSpectrum(document.getElementById('spec24Canvas'), wifiData.networks, '2.4 GHz', wifiData.spectrum.recommended_24);
+      NGWifi.drawSpectrum(document.getElementById('spec5Canvas'), wifiData.networks, '5 GHz', wifiData.spectrum.recommended_5);
+      if (currentLatency) NGCharts.drawLatencyWaterfall(document.getElementById('latencyCanvas'), currentLatency);
+    }
+    drawWifiVisuals();
+    window.addEventListener('resize', drawWifiVisuals);
+
+    const hm = NGWifi.mountHeatmap('rfHeatmapCanvas', wifiData.interface.rssi_dbm);
+    if (hm) window.addEventListener('resize', () => hm.render());
+    const meshBtn = document.getElementById('toggleMeshBtn');
+    if (meshBtn && hm) {
+      meshBtn.addEventListener('click', () => {
+        const on = hm.toggleMesh();
+        meshBtn.textContent = on ? 'Disable 2nd Mesh AP' : 'Toggle 2nd Mesh AP';
+      });
+    }
+    const rstBtn = document.getElementById('resetHeatmapBtn');
+    if (rstBtn && hm) rstBtn.addEventListener('click', () => hm.reset());
+
+    // Live Latency Probe Button
+    const latBtn = document.getElementById('runLatencyBtn');
+    if (latBtn) {
+      latBtn.addEventListener('click', async () => {
+        latBtn.disabled = true; latBtn.textContent = 'Probing...';
+        try {
+          const res = await window.NG.apiFetch('/api/latency/probe', { method: 'POST' });
+          currentLatency = res;
+          // Switch to latency tab automatically so user sees live result
+          document.querySelector('[data-tab="latency"]').click();
+          NGCharts.drawLatencyWaterfall(document.getElementById('latencyCanvas'), res);
+          document.getElementById('uxScoreValue').innerHTML = `${res.ux_score}<span style="font-size:14px;color:var(--text-muted);">/100</span>`;
+          const tbody = document.querySelector('#dnsBenchTable tbody');
+          tbody.innerHTML = '';
+          (res.dns_benchmarks || []).forEach(d => {
+            const tr = document.createElement('tr');
+            const c1 = document.createElement('td'); c1.className = 'fw-bold'; c1.textContent = d.label;
+            const c2 = document.createElement('td'); c2.className = 'mono'; c2.textContent = d.ip;
+            const c3 = document.createElement('td'); c3.className = 'mono'; c3.textContent = d.rtt_ms !== null ? `${d.rtt_ms} ms` : 'Timeout';
+            const c4 = document.createElement('td'); c4.innerHTML = d.supports_doh ? '<span class="badge badge-low">Yes</span>' : '<span class="badge badge-neutral">No</span>';
+            tr.append(c1, c2, c3, c4);
+            tbody.appendChild(tr);
+          });
+          window.NG.toast(`UX Latency Probe complete — score ${res.ux_score}/100`, 'success');
+        } catch (err) {
+          window.NG.toast('Probe error: ' + err.message, 'error');
+        } finally {
+          latBtn.disabled = false; latBtn.textContent = 'Run UX Latency Probe';
+        }
+      });
+    }
+
+    // Trust AP BSSID Buttons
+    document.querySelectorAll('.trust-ap-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          await window.NG.apiFetch('/api/baseline/trust', {
+            method: 'POST',
+            body: {
+              asset_kind: 'ap',
+              identifier: btn.dataset.bssid,
+              label: btn.dataset.ssid,
+              vendor: btn.dataset.vendor,
+              trust_state: 'Trusted',
+            }
+          });
+          btn.textContent = 'Trusted';
+          btn.classList.add('btn-emerald');
+          window.NG.toast(`Whitelisted BSSID ${btn.dataset.bssid}`, 'success');
+        } catch (err) {
+          window.NG.toast(err.message, 'error');
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

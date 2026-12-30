@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Launch Network Audit — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Launch Authorized Network Security Audit</h1>
+    <p class="page-sub">Async multi-threaded discovery with real-time SSE streaming, protocol-aware banners, TLS/HTTP checks, CVE/KEV correlation, and ML Isolation Forest scoring</p>
+  </div>
+</div>
+
+<div class="grid grid-12">
+  <div class="card col-span-8">
+    <div class="card-header"><h3 class="card-title">Audit Scope &amp; Depth Configuration</h3></div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('scanner.new_scan') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label class="form-label">Target IPv4/IPv6 Address or Private CIDR Subnet</label>
+          <input type="text" id="targetSubnetInput" name="target_subnet" class="input mono" style="font-size:15px;padding:11px 14px;"
+                 value="{{ target_subnet or default_subnet }}" placeholder="192.168.1.0/24 or 127.0.0.1" required>
+          <div class="small text-muted" style="margin-top:6px;">
+            Public CIDR ranges are blocked by default ethical policy. Use private RFC1918/loopback targets (<span class="mono">192.168.x.x/24</span>, <span class="mono">10.x.x.x/24</span>, <span class="mono">127.0.0.1</span>).
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Select Audit Depth</label>
+          <div class="depth-grid">
+            <label class="depth-option">
+              <div><input type="radio" name="scan_depth" value="discovery"> <strong>Fast Host Discovery</strong></div>
+              <div class="small text-muted" style="margin-top:4px;">ARP cache harvest + 8 core service ports. Ideal for quick inventory.</div>
+            </label>
+            <label class="depth-option">
+              <div><input type="radio" name="scan_depth" value="fast"> <strong>Fast Port Audit</strong></div>
+              <div class="small text-muted" style="margin-top:4px;">19 high-value TCP ports including FTP, Telnet, SMB, RDP, MQTT, RTSP.</div>
+            </label>
+            <label class="depth-option">
+              <div><input type="radio" name="scan_depth" value="comprehensive" checked> <strong>Comprehensive + TLS/HTTP</strong></div>
+              <div class="small text-muted" style="margin-top:4px;">40+ ports, OS heuristics, TLS cipher/cert inspection &amp; HTTP security header audit.</div>
+            </label>
+            <label class="depth-option">
+              <div><input type="radio" name="scan_depth" value="vulnerability"> <strong>Deep Vulnerability &amp; CVE</strong></div>
+              <div class="small text-muted" style="margin-top:4px;">Full port profile + Nmap NSE vuln (if installed) + CVE/EPSS/KEV correlation &amp; ML anomaly detection.</div>
+            </label>
+          </div>
+        </div>
+
+        <div class="alert alert-warning" style="margin-top:16px;">
+          <label class="flex items-center gap-2 small" style="cursor:pointer;">
+            <input type="checkbox" name="authorized_check" required style="accent-color:var(--amber); width:16px; height:16px;">
+            <span><strong>LEGAL &amp; ETHICAL AUTHORIZATION:</strong> I own this network or hold explicit written permission to conduct defensive security auditing.</span>
+          </label>
+        </div>
+
+        <div class="flex gap-2 wrap mt-12">
+          <button type="submit" class="btn btn-primary" style="padding:10px 22px;">Start Asynchronous Audit</button>
+          <a href="{{ url_for('main.dashboard') }}" class="btn btn-ghost">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card col-span-4">
+    <div class="card-header"><h3 class="card-title">Detected Local Interfaces</h3></div>
+    <div class="card-body p0">
+      {% for iface in interfaces %}
+      <div style="padding:11px 16px; border-bottom:1px solid var(--border); cursor:pointer;"
+           onclick="document.getElementById('targetSubnetInput').value='{{ iface.cidr }}'">
+        <div class="flex items-center justify-between gap-2">
+          <strong class="small">{{ iface.name[:26] }}</strong>
+          {% if iface.recommended %}<span class="badge badge-low">LAN</span>{% elif iface.is_virtual %}<span class="badge badge-neutral">Virtual</span>{% endif %}
+        </div>
+        <div class="mono small text-cyan" style="margin-top:2px;">{{ iface.cidr }}</div>
+        <div class="small text-muted">Host {{ iface.ipv4 }} {% if iface.gateway %}&bull; GW {{ iface.gateway }}{% endif %}</div>
+      </div>
+      {% else %}
+      <div class="text-muted small" style="padding:20px;">Only loopback interface detected.</div>
+      {% endfor %}
+      <div style="padding:11px 16px; cursor:pointer;" onclick="document.getElementById('targetSubnetInput').value='127.0.0.1'">
+        <div class="flex items-center justify-between"><strong class="small">Localhost Self-Audit</strong><span class="badge badge-info">Safe</span></div>
+        <div class="mono small text-cyan">127.0.0.1</div>
+        <div class="small text-muted">Inspect local open listeners on this PC</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

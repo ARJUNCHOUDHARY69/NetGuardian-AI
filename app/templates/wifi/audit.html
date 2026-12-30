@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Wi-Fi Security Audit &amp; Improvements — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Wi-Fi Security Audit &amp; Improvement Planner
+      {% if audit.is_simulation %}<span class="badge badge-sim" style="vertical-align:middle;margin-left:8px;">CAMPUS RF LAB SIMULATION</span>{% else %}<span class="badge badge-low" style="vertical-align:middle;margin-left:8px;">LIVE HOST AUDIT</span>{% endif %}
+    </h1>
+    <p class="page-sub">10-control CIS/NIST benchmark, saved Wi-Fi profile hygiene (zero passwords accessed), driver WPA3/PMF capability audit, DNS integrity check &amp; interactive before/after improvement simulator</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('wifi.audit_page', save=1, latency=1) }}" class="btn btn-primary">Run &amp; Save Live Audit</a>
+    <a href="{{ url_for('wifi.download_tailored_audit_script') }}" class="btn btn-emerald">Tailored Fix (.ps1)</a>
+    <a href="{{ url_for('wifi.export_audit', fmt='pdf') }}" class="btn btn-ghost">PDF Report</a>
+    <a href="{{ url_for('wifi.export_audit', fmt='html') }}" class="btn btn-ghost">HTML</a>
+    <a href="{{ url_for('wifi.export_audit', fmt='json') }}" class="btn btn-ghost">JSON</a>
+  </div>
+</div>
+
+<!-- Top Scorecard & Projected Improvement Lift -->
+<div class="grid grid-12 mb-16">
+  <div class="card col-span-3" style="grid-column: span 3;">
+    <div class="card-header"><h3 class="card-title">Current Audit Score</h3><span class="badge badge-info">Grade {{ audit.scorecard.grade }}</span></div>
+    <div class="card-body"><canvas id="auditCurrentGauge" height="195"></canvas></div>
+  </div>
+  <div class="card col-span-3" style="grid-column: span 3;">
+    <div class="card-header"><h3 class="card-title">Projected After Fixes</h3><span id="projGradeBadge" class="badge badge-low">Grade {{ audit.projected_grade }}</span></div>
+    <div class="card-body"><canvas id="auditProjectedGauge" height="195"></canvas></div>
+  </div>
+  <div class="col-span-6 grid grid-2" style="grid-column: span 6;">
+    <div class="kpi {% if audit.scorecard.failed %}rose{% elif audit.scorecard.warned %}amber{% else %}emerald{% endif %}">
+      <div class="kpi-label">10-Control Benchmark</div>
+      <div class="kpi-value">{{ audit.scorecard.passed }}<span style="font-size:15px;color:var(--text-muted);"> / {{ audit.scorecard.total }} Pass</span></div>
+      <div class="kpi-meta">{{ audit.scorecard.warned }} Warn &bull; {{ audit.scorecard.failed }} Fail</div>
+    </div>
+    <div class="kpi {% if audit.profiles_flagged %}rose{% elif audit.profiles_mac_rand_off %}amber{% else %}emerald{% endif %}">
+      <div class="kpi-label">Saved Wi-Fi Profiles</div>
+      <div class="kpi-value">{{ audit.profiles|length }} <span style="font-size:14px;color:#fda4af;">({{ audit.profiles_flagged }} risky)</span></div>
+      <div class="kpi-meta">{{ audit.profiles_probe_leak }} probe leak &bull; {{ audit.profiles_mac_rand_off }} MAC rand. off</div>
+    </div>
+    <div class="kpi cyan">
+      <div class="kpi-label">Driver Capability Score</div>
+      <div class="kpi-value">{{ audit.driver.capability_score }}<span style="font-size:15px;color:var(--text-muted);">/100</span></div>
+      <div class="kpi-meta">WPA3: <strong>{{ 'YES' if audit.driver.supports_wpa3 else 'NO' }}</strong> &bull; PMF (802.11w): <strong>{{ 'YES' if audit.driver.supports_pmf else 'NO' }}</strong></div>
+    </div>
+    <div class="kpi {% if audit.dns_check.hijack_suspected %}rose{% else %}emerald{% endif %}">
+      <div class="kpi-label">DNS Hijack Check</div>
+      <div class="kpi-value" style="font-size:21px; margin-top:8px;">{{ 'CLEAN' if not audit.dns_check.hijack_suspected and audit.dns_check.reachable else ('HIJACK?' if audit.dns_check.hijack_suspected else 'OFFLINE') }}</div>
+      <div class="kpi-meta mono small">{{ (audit.dns_check.resolved_ips or ['N/A'])[0] }} &bull; {{ audit.dns_check.domain }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Zero-Password Privacy Banner -->
+<div class="alert alert-info mb-16">
+  <span><strong>Privacy Guarantee:</strong> Profile auditing inspects <em>only</em> encryption, cipher, auto-connect, probe broadcast, and MAC randomization settings. Windows Wi-Fi passwords (<code>key=clear</code>) are <strong>never</strong> read, stored, or displayed.</span>
+  <span class="mono small">{{ audit.wifi.interface.ssid or 'Disconnected' }} &bull; {{ audit.wifi.interface.bssid or '' }}</span>
+</div>
+
+<!-- Interactive Tabs -->
+<div class="card mb-16">
+  <div class="card-body">
+    <div class="tabs" data-tab-group="wifiAuditTabs">
+      <button class="tab-btn active" data-tab="simulator">Improvement Simulator ({{ audit.improvements|length }})</button>
+      <button class="tab-btn" data-tab="matrix">10-Control CIS/NIST Matrix</button>
+      <button class="tab-btn" data-tab="profiles">Saved Profile Hygiene ({{ audit.profiles|length }})</button>
+      <button class="tab-btn" data-tab="driver">Adapter &amp; Driver Audit</button>
+      <button class="tab-btn" data-tab="history">Audit History Trend ({{ history|length }})</button>
+    </div>
+
+    <!-- TAB 1: INTERACTIVE BEFORE/AFTER IMPROVEMENT SIMULATOR -->
+    <div class="tab-panel active" data-panel-group="wifiAuditTabs" data-panel="simulator">
+      <div class="flex items-center justify-between wrap gap-2 mb-12">
+        <div class="small text-muted">Check or uncheck recommended improvements to simulate your projected Wi-Fi security score and grade in real time:</div>
+        <div class="flex gap-2">
+          <span id="liftSummaryBadge" class="badge badge-low">Projected Lift: +{{ audit.projected_score - audit.scorecard.audit_score }} pts</span>
+          <button type="button" class="btn btn-sm btn-ghost" id="toggleAllFixesBtn">Uncheck All</button>
+        </div>
+      </div>
+
+      {% for act in audit.improvements %}
+      <label class="diag-card sev-{{ 'critical' if act.delta_points >= 14 else ('high' if act.delta_points >= 8 else 'medium') }}" style="display:block; cursor:pointer;">
+        <div class="flex items-center justify-between wrap gap-2">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" class="imp-check" checked data-delta="{{ act.delta_points }}" style="width:16px;height:16px;accent-color:var(--emerald);">
+            <strong style="font-size:13.5px;">{{ act.title }}</strong>
+            <span class="badge badge-neutral">{{ act.target }}</span>
+            <span class="badge badge-info">{{ act.effort }}</span>
+          </div>
+          <span class="badge badge-low mono">+{{ act.delta_points }} pts</span>
+        </div>
+        <div class="small text-muted" style="margin-top:6px; padding-left:24px;">{{ act.impact }}</div>
+        <div class="cli-snippet" style="margin-left:24px;">{{ act.cmd }}</div>
+      </label>
+      {% else %}
+      <div class="empty-state"><h3 class="text-emerald">All Wi-Fi Audit Controls Passing!</h3><p class="text-muted">No critical Wi-Fi improvements required right now.</p></div>
+      {% endfor %}
+    </div>
+
+    <!-- TAB 2: 10-CONTROL PASS/WARN/FAIL MATRIX -->
+    <div class="tab-panel" data-panel-group="wifiAuditTabs" data-panel="matrix">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Code</th><th>Control</th><th>Status</th><th>Observed</th><th>Target</th><th>Ref</th><th>Fix Guidance</th></tr></thead>
+          <tbody>
+            {% for c in audit.scorecard.controls %}
+            <tr>
+              <td class="mono-chip">{{ c.code }}</td>
+              <td class="fw-bold">{{ c.title }}</td>
+              <td><span class="badge {% if c.status == 'Pass' %}badge-low{% elif c.status == 'Warn' %}badge-medium{% else %}badge-critical{% endif %}">{{ c.status|upper }}</span></td>
+              <td class="mono small">{{ c.observed }}</td>
+              <td class="small text-muted">{{ c.target }}</td>
+              <td class="mono small text-muted">{{ c.ref }}</td>
+              <td class="small text-muted" style="max-width:290px;">{{ c.fix }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: SAVED WI-FI PROFILE HYGIENE -->
+    <div class="tab-panel" data-panel-group="wifiAuditTabs" data-panel="profiles">
+      <div class="flex items-center justify-between wrap gap-2 mb-12">
+        <input id="profileSearch" class="input mono" placeholder="Filter saved SSID profiles..." style="max-width:300px;">
+        <span class="small text-muted">Safe copy-paste commands provided — no profile is modified automatically.</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="profilesTable">
+          <thead><tr><th>Profile / SSID</th><th>Auth / Cipher</th><th>Auto-Join</th><th>Hidden Probe</th><th>MAC Rand.</th><th>Risk</th><th>Issues &amp; Safe Fix Command</th></tr></thead>
+          <tbody>
+            {% for p in audit.profiles %}
+            <tr class="profile-row" data-search="{{ (p.name ~ ' ' ~ p.primary_auth)|lower }}">
+              <td class="fw-bold">{{ p.name }}</td>
+              <td>
+                <span class="badge {% if 'Open' in p.primary_auth or 'Legacy' in p.primary_auth %}badge-critical{% elif 'WPA3' in p.primary_auth %}badge-low{% else %}badge-info{% endif %}">{{ p.primary_auth }}</span>
+                <div class="mono small text-muted">{{ (p.ciphers or [])[:2]|join(', ') }}</div>
+              </td>
+              <td>{% if p.is_auto_connect %}<span class="badge badge-medium">Auto</span>{% else %}<span class="badge badge-neutral">Manual</span>{% endif %}</td>
+              <td>{% if p.is_probe_leak %}<span class="badge badge-high">LEAK</span>{% else %}<span class="badge badge-low">Safe</span>{% endif %}</td>
+              <td>{% if p.is_rand_disabled %}<span class="badge badge-medium">Off</span>{% else %}<span class="badge badge-low">On</span>{% endif %}</td>
+              <td><span class="badge badge-{{ p.severity|lower }} mono">{{ p.risk_score }}</span></td>
+              <td class="small">
+                <div class="text-muted">{{ p.issues|join(' • ') if p.issues else 'No hygiene issues detected.' }}</div>
+                {% if p.fix_cmd %}<div class="cli-snippet" style="margin-top:4px;padding:4px 8px;font-size:11px;">{{ p.fix_cmd }}</div>{% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-muted" style="text-align:center;padding:24px;">No saved profiles enumerated on this host. Try Demo Audit to preview risky profile hygiene.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: ADAPTER & DRIVER SECURITY CAPABILITIES -->
+    <div class="tab-panel" data-panel-group="wifiAuditTabs" data-panel="driver">
+      <div class="grid grid-2">
+        <div class="card" style="background:var(--bg-input);">
+          <div class="card-header"><h3 class="card-title">Hardware Security Readiness</h3></div>
+          <div class="card-body p0">
+            <table class="data-table">
+              <tr><td class="text-muted">Adapter Driver</td><td class="fw-bold">{{ audit.driver.driver }}</td></tr>
+              <tr><td class="text-muted">Vendor / Version</td><td class="mono">{{ audit.driver.vendor }} &bull; v{{ audit.driver.version }}</td></tr>
+              <tr><td class="text-muted">Driver Date</td><td class="mono">{{ audit.driver.date }}</td></tr>
+              <tr><td class="text-muted">Supported Bands</td><td>{{ (audit.driver.bands or ['Unknown'])|join(', ') }}</td></tr>
+              <tr><td class="text-muted">Radio Standards</td><td class="mono small">{{ (audit.driver.radios or [])|join(' ') }}</td></tr>
+              <tr><td class="text-muted">WPA3 (SAE) Support</td><td><span class="badge {% if audit.driver.supports_wpa3 %}badge-low{% else %}badge-critical{% endif %}">{{ 'SUPPORTED' if audit.driver.supports_wpa3 else 'MISSING' }}</span></td></tr>
+              <tr><td class="text-muted">802.11w PMF (Deauth Shield)</td><td><span class="badge {% if audit.driver.supports_pmf %}badge-low{% else %}badge-critical{% endif %}">{{ 'SUPPORTED' if audit.driver.supports_pmf else 'MISSING' }}</span></td></tr>
+              <tr><td class="text-muted">OWE (Enhanced Open)</td><td><span class="badge {% if audit.driver.supports_owe %}badge-low{% else %}badge-neutral{% endif %}">{{ 'SUPPORTED' if audit.driver.supports_owe else 'NO' }}</span></td></tr>
+              <tr><td class="text-muted">FIPS 140 Mode</td><td><span class="badge {% if audit.driver.supports_fips %}badge-low{% else %}badge-neutral{% endif %}">{{ 'SUPPORTED' if audit.driver.supports_fips else 'NO' }}</span></td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="card" style="background:var(--bg-input);">
+          <div class="card-header"><h3 class="card-title">Supported Auth &amp; Cipher Matrix</h3></div>
+          <div class="card-body">
+            <div class="flex wrap gap-2">
+              {% for ac in audit.driver.auth_ciphers %}
+              <span class="badge {% if 'WPA3' in ac or 'OWE' in ac %}badge-low{% elif 'WEP' in ac or 'Open None' in ac %}badge-critical{% elif 'TKIP' in ac %}badge-high{% else %}badge-info{% endif %}">{{ ac }}</span>
+              {% else %}
+              <span class="text-muted small">No cipher matrix returned by OS driver.</span>
+              {% endfor %}
+            </div>
+            <div class="small text-muted mt-16">
+              <strong>DNS Integrity Note:</strong> {{ audit.dns_check.note }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: HISTORICAL TREND -->
+    <div class="tab-panel" data-panel-group="wifiAuditTabs" data-panel="history">
+      {% if trend %}
+      <div class="card" style="background:#171614; margin-bottom:14px;">
+        <div class="card-header"><h3 class="card-title">Saved Wi-Fi Audit Score Trend</h3></div>
+        <div class="card-body"><canvas id="wifiAuditTrend" height="210"></canvas></div>
+      </div>
+      {% endif %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Saved At</th><th>SSID</th><th>Band/Ch</th><th>Score / Grade</th><th>Controls</th><th>Profiles</th><th>Type</th></tr></thead>
+          <tbody>
+            {% for h in history %}
+            <tr>
+              <td class="mono small text-muted">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="fw-bold">{{ h.ssid or 'Disconnected' }}</td>
+              <td class="small">{{ h.band or '-' }} Ch {{ h.channel or '-' }}</td>
+              <td><span class="badge {% if h.health_score >= 75 %}badge-low{% elif h.health_score >= 55 %}badge-medium{% else %}badge-critical{% endif %}">{{ h.health_score }}/100 ({{ h.grade or 'B' }})</span></td>
+              <td class="mono small">{{ h.audit_controls_passed or 0 }}/{{ h.audit_controls_total or 10 }}</td>
+              <td class="mono small">{{ h.profiles_audited or 0 }} ({{ h.profiles_flagged or 0 }} risky)</td>
+              <td>{% if h.is_simulation %}<span class="badge badge-sim">SIM</span>{% else %}<span class="badge badge-low">LIVE</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-muted" style="text-align:center;padding:24px;">Click "Run &amp; Save Live Audit" to start tracking improvements over time.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const baseScore = {{ audit.scorecard.audit_score }};
+    const trendData = {{ trend | tojson }};
+
+    function gradeFor(s) {
+      if (s >= 93) return 'A+';
+      if (s >= 85) return 'A';
+      if (s >= 75) return 'B';
+      if (s >= 60) return 'C';
+      if (s >= 45) return 'D';
+      return 'F';
+    }
+
+    function computeProjected() {
+      let delta = 0;
+      document.querySelectorAll('.imp-check:checked').forEach(cb => {
+        delta += Number(cb.dataset.delta || 0);
+      });
+      const proj = Math.min(100, baseScore + delta);
+      const gr = gradeFor(proj);
+      NGCharts.drawRadialGauge(document.getElementById('auditCurrentGauge'), baseScore, 'GRADE {{ audit.scorecard.grade }}', 'Baseline measured score');
+      NGCharts.drawRadialGauge(document.getElementById('auditProjectedGauge'), proj, `GRADE ${gr}`, `Lift: +${proj - baseScore} pts`);
+      const badge = document.getElementById('projGradeBadge');
+      if (badge) {
+        badge.textContent = `Grade ${gr}`;
+        badge.className = 'badge ' + (proj >= 80 ? 'badge-low' : (proj >= 60 ? 'badge-medium' : 'badge-critical'));
+      }
+      const lift = document.getElementById('liftSummaryBadge');
+      if (lift) lift.textContent = `Projected Lift: +${proj - baseScore} pts (${baseScore} → ${proj})`;
+    }
+
+    computeProjected();
+    if (trendData.length) NGCharts.drawAreaTrend(document.getElementById('wifiAuditTrend'), trendData);
+    window.addEventListener('resize', () => {
+      computeProjected();
+      if (trendData.length) NGCharts.drawAreaTrend(document.getElementById('wifiAuditTrend'), trendData);
+    });
+
+    document.querySelectorAll('.imp-check').forEach(cb => cb.addEventListener('change', computeProjected));
+    const toggleBtn = document.getElementById('toggleAllFixesBtn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const boxes = Array.from(document.querySelectorAll('.imp-check'));
+        const allChecked = boxes.every(b => b.checked);
+        boxes.forEach(b => { b.checked = !allChecked; });
+        toggleBtn.textContent = allChecked ? 'Check All' : 'Uncheck All';
+        computeProjected();
+      });
+    }
+
+    document.getElementById('profileSearch')?.addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.profile-row').forEach(tr => {
+        tr.style.display = (!q || tr.dataset.search.includes(q)) ? '' : 'none';
+      });
+    });
+  });
+</script>
+{% endblock %}

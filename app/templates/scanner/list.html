@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Scans &amp; Topology History — NetGuardian AI v2.0{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Audit Sessions &amp; Topology History</h1>
+    <p class="page-sub">All recorded network audits with health grades, risk exposure, and one-click drift comparison</p>
+  </div>
+  <div class="header-actions">
+    <a href="{{ url_for('scanner.compare_scans') }}" class="btn btn-ghost">Compare Scans</a>
+    <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary">New Audit</a>
+  </div>
+</div>
+
+{% if not scans %}
+<div class="card"><div class="card-body empty-state">
+  <h3>No Audit Sessions Recorded</h3>
+  <p class="text-muted">Launch an authorized local audit or load the Campus Lab Simulation.</p>
+  <div class="flex gap-2" style="justify-content:center;">
+    <a href="{{ url_for('scanner.new_scan') }}" class="btn btn-primary">Launch First Audit</a>
+    <button type="button" class="btn btn-amber" onclick="window.NG.loadDemoLab(this)">Load Lab Demo</button>
+  </div>
+</div></div>
+{% else %}
+<div class="card">
+  <div class="card-body p0 table-wrap">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Target Subnet</th><th>Depth / Engine</th><th>Status</th><th>Hosts</th><th>Ports</th><th>Findings / KEV</th><th>Health</th><th>Started</th><th></th></tr></thead>
+      <tbody>
+        {% for s in scans %}
+        <tr>
+          <td class="mono fw-bold">#{{ s.id }}</td>
+          <td>
+            <span class="mono-chip">{{ s.target_subnet }}</span>
+            {% if s.is_simulation %}<span class="badge badge-sim" style="margin-left:4px;">SIM</span>{% endif %}
+          </td>
+          <td>
+            <div class="small fw-bold">{{ s.scan_type }}</div>
+            <div class="small text-muted">{{ s.engine_used }}</div>
+          </td>
+          <td><span class="badge {% if s.status == 'Completed' %}badge-low{% elif s.status == 'Running' %}badge-info{% elif s.status == 'Failed' %}badge-critical{% else %}badge-medium{% endif %}">{{ s.status }}</span></td>
+          <td>{{ s.total_hosts }}</td>
+          <td>{{ s.open_ports_count }}</td>
+          <td>{{ s.findings_count }} {% if s.kev_count %}<span class="badge badge-kev">{{ s.kev_count }} KEV</span>{% endif %}</td>
+          <td><span class="badge {% if s.health_score >= 75 %}badge-low{% elif s.health_score >= 55 %}badge-medium{% else %}badge-critical{% endif %}">{{ s.health_score }}/100 ({{ s.security_grade }})</span></td>
+          <td class="mono small text-muted">{{ s.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <a href="{{ url_for('scanner.scan_detail', scan_id=s.id) }}" class="btn btn-sm btn-ghost">Explore</a>
+            <form method="POST" action="{{ url_for('scanner.delete_scan', scan_id=s.id) }}" style="display:inline;" onsubmit="return confirm('Delete scan #{{ s.id }}?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
